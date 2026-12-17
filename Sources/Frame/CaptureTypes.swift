@@ -57,15 +57,24 @@ struct CaptureItem: Identifiable {
     let pixelSize: CGSize
     let createdAt: Date
     let duration: TimeInterval?
+    let isTrimmed: Bool
 
-    init(kind: CaptureKind, url: URL, thumbnail: NSImage, pixelSize: CGSize, duration: TimeInterval? = nil) {
-        self.id = UUID()
+    init(id: UUID = UUID(), kind: CaptureKind, url: URL, thumbnail: NSImage, pixelSize: CGSize,
+         createdAt: Date = Date(), duration: TimeInterval? = nil, isTrimmed: Bool = false) {
+        self.id = id
         self.kind = kind
         self.url = url
         self.thumbnail = thumbnail
         self.pixelSize = pixelSize
-        self.createdAt = Date()
+        self.createdAt = createdAt
         self.duration = duration
+        self.isTrimmed = isTrimmed
+    }
+
+    func updatingMedia(url: URL, thumbnail: NSImage, pixelSize: CGSize,
+                       duration: TimeInterval?, isTrimmed: Bool) -> CaptureItem {
+        CaptureItem(id: id, kind: kind, url: url, thumbnail: thumbnail, pixelSize: pixelSize,
+                    createdAt: createdAt, duration: duration, isTrimmed: isTrimmed)
     }
 }
 
@@ -82,6 +91,29 @@ enum CaptureFiles {
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let name = "Frame \(kind == .screenshot ? "Screenshot" : "Recording") \(formatter.string(from: Date())) \(UUID().uuidString.prefix(4))"
         return try directory().appendingPathComponent(name).appendingPathExtension(kind == .screenshot ? "png" : "mp4")
+    }
+    static func trimmedURL(for sourceURL: URL, in targetDirectory: URL? = nil, fileExtension: String = "mp4") throws -> URL {
+        let folder = try targetDirectory ?? directory()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rawStem = sourceURL.deletingPathExtension().lastPathComponent
+        let baseStem = stripTrimmedSuffix(from: rawStem)
+        let ext = fileExtension.isEmpty ? "mp4" : fileExtension
+        let fileManager = FileManager.default
+        var index = 1
+        while true {
+            let suffix = index == 1 ? " (Trimmed)" : " (Trimmed \(index))"
+            let candidate = folder.appendingPathComponent("\(baseStem)\(suffix)").appendingPathExtension(ext)
+            if !fileManager.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+            index += 1
+        }
+    }
+
+    static func stripTrimmedSuffix(from stem: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"\s+\(Trimmed(?:\s+\d+)?\)$"#) else { return stem }
+        let range = NSRange(stem.startIndex..., in: stem)
+        return regex.stringByReplacingMatches(in: stem, range: range, withTemplate: "")
     }
 }
 

@@ -54,7 +54,7 @@ Captures stack up from the bottom-left corner, newest nearest the corner, and st
 
 ## Privacy
 
-Everything stays on your Mac. Nothing is uploaded. Originals are kept in `~/Library/Application Support/Frame/Captures` (delete old ones whenever you like); **Save** copies them to your chosen folder.
+Everything stays on your Mac. Nothing is uploaded unless you configure a media pipeline endpoint under **Settings… → Media pipeline**; then finished recordings can be sent there automatically, and any card's **Pipe** button (⌘P) sends that capture. With no endpoint set, Frame never contacts a server. Originals are kept in `~/Library/Application Support/Frame/Captures` (delete old ones whenever you like); **Save** copies them to your chosen folder.
 
 ## Details
 
@@ -65,7 +65,7 @@ Screenshots keep native Retina resolution. Recordings are H.264 MP4 at up to 60 
 Requires Xcode 16 or later on macOS 15+.
 
 ```sh
-swift test                      # 55 unit tests
+swift test                      # 66 unit tests
 ./scripts/package-dmg.sh        # universal Frame.app → dist/Frame-<version>.dmg
 ```
 

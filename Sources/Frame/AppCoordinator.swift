@@ -18,9 +18,10 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
     @Published private(set) var screenshotShortcutReady = false
     @Published private(set) var recordingShortcutReady = false
     @Published var notice: String?
+    let pipeline = MediaPipelineClient.shared
     private let engine = CaptureEngine()
     private let selection = SelectionController()
-    private let previews = PreviewController()
+    private let previews = PreviewController(pipeline: .shared)
     private let hotkeys = HotkeyManager()
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
@@ -38,7 +39,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
 
     var busy: Bool { isRelaunching || isCheckingScreenAccess || isSelecting || isStarting || isRecording || isFinalizing || selectedRegion != nil }
     var isStartingRecording: Bool { isStarting && selectedRegion != nil }
-    var isSavingCapture: Bool { previews.isSaving }
+    var isSavingCapture: Bool { previews.isSaving || previews.isTrimming }
     var elapsedText: String {
         let seconds = Int(elapsed)
         return String(format: "%02d:%02d", seconds / 60, seconds % 60)
@@ -57,6 +58,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
         selection.onQuitRequested = { [weak self] in self?.requestQuit() }
         previews.onQuitRequested = { [weak self] in self?.requestQuit() }
         previews.onOpenSettings = { [weak self] in self?.showSettings() }
+        previews.onTrimmingChanged = { [weak self] in self?.finishPendingQuitIfReady() }
         previews.onSaveFinished = { [weak self] error in
             guard let self else { return }
             if let error {
@@ -188,7 +190,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
             panel.isReleasedWhenClosed = false
             panel.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.065, blue: 0.08, alpha: 1)
             panel.appearance = NSAppearance(named: .darkAqua)
-            panel.contentView = NSHostingView(rootView: DashboardView(app: self))
+            panel.contentView = NSHostingView(rootView: DashboardView(app: self, pipeline: pipeline))
             panel.onQuit = { [weak self] in self?.requestQuit() }
             panel.onEscape = { [weak panel] in panel?.performClose(nil) }
             panel.center()
@@ -310,7 +312,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
             do {
                 let item = try await engine.stopRecording()
                 resetRecordingUI()
-                previews.show(item, on: screen)
+                previews.show(item, on: screen, autoPipe: true)
                 finishPendingQuitIfReady()
             } catch {
                 resetRecordingUI()
@@ -343,7 +345,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
     }
 
     private func finishPendingQuitIfReady() {
-        guard quitAfterStop, !isRecording, !isFinalizing, !isStartingRecording, !previews.isSaving else { return }
+        guard quitAfterStop, !isRecording, !isFinalizing, !isStartingRecording, !previews.isSaving, !previews.isTrimming else { return }
         quitAfterStop = false
         NSApp.reply(toApplicationShouldTerminate: true)
     }
@@ -393,13 +395,13 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
     func showSettings() {
         guard !isSelecting else { return }
         if settingsWindow == nil {
-            let panel = FrameWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 280),
+            let panel = FrameWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 590),
                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "Frame Settings"
             panel.isReleasedWhenClosed = false
             panel.appearance = NSAppearance(named: .darkAqua)
             panel.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.065, blue: 0.08, alpha: 1)
-            panel.contentView = NSHostingView(rootView: SettingsView(settings: .shared))
+            panel.contentView = NSHostingView(rootView: SettingsView(settings: .shared, pipeline: pipeline))
             panel.onQuit = { [weak self] in self?.requestQuit() }
             panel.onEscape = { [weak panel] in panel?.performClose(nil) }
             panel.center()
@@ -501,12 +503,99 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
         audioItem.submenu = audioMenu
         menu.addItem(audioItem)
         menu.addItem(.separator())
+
+        let autoPipeItem = NSMenuItem(title: "Auto-Pipe Recordings", action: #selector(toggleAutoPipeFromMenu), keyEquivalent: "")
+        autoPipeItem.target = self
+        autoPipeItem.state = (pipeline.enabled && pipeline.autoSendRecordings) ? .on : .off
+        menu.addItem(autoPipeItem)
+
+        let pipelineItem = NSMenuItem(title: "Media Pipeline", action: nil, keyEquivalent: "")
+        let pipelineMenu = NSMenu()
+        pipelineMenu.autoenablesItems = false
+
+        let statusItemEntry = NSMenuItem(title: pipelineMenuStatusLine(), action: nil, keyEquivalent: "")
+        statusItemEntry.isEnabled = false
+        pipelineMenu.addItem(statusItemEntry)
+        pipelineMenu.addItem(.separator())
+
+        let enableItem = NSMenuItem(title: "Enable Media Pipeline", action: #selector(togglePipelineEnabledFromMenu), keyEquivalent: "")
+        enableItem.target = self
+        enableItem.state = pipeline.enabled ? .on : .off
+        pipelineMenu.addItem(enableItem)
+
+        let subAutoPipe = NSMenuItem(title: "Auto-Pipe Finished Recordings", action: #selector(toggleAutoPipeFromMenu), keyEquivalent: "")
+        subAutoPipe.target = self
+        subAutoPipe.state = (pipeline.enabled && pipeline.autoSendRecordings) ? .on : .off
+        pipelineMenu.addItem(subAutoPipe)
+
+        pipelineMenu.addItem(.separator())
+
+        let seriesMenuItem = NSMenuItem(title: "Series (\(pipeline.series.isEmpty ? "None" : pipeline.series))", action: nil, keyEquivalent: "")
+        let seriesMenu = NSMenu()
+        for preset in MediaPipelineClient.suggestedSeries {
+            let item = NSMenuItem(title: preset, action: #selector(setPipelineSeriesFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = preset
+            item.state = pipeline.series == preset ? .on : .off
+            seriesMenu.addItem(item)
+        }
+        seriesMenuItem.submenu = seriesMenu
+        pipelineMenu.addItem(seriesMenuItem)
+
+        let dayLabel = pipeline.courseDay.isEmpty ? "None" : "Day \(pipeline.courseDay)"
+        let dayMenuItem = NSMenuItem(title: "Course Day (\(dayLabel))", action: nil, keyEquivalent: "")
+        let dayMenu = NSMenu()
+        let noneDay = NSMenuItem(title: "None", action: #selector(setPipelineCourseDayFromMenu(_:)), keyEquivalent: "")
+        noneDay.target = self
+        noneDay.representedObject = ""
+        noneDay.state = pipeline.courseDay.isEmpty ? .on : .off
+        dayMenu.addItem(noneDay)
+        for day in 1...5 {
+            let value = "\(day)"
+            let item = NSMenuItem(title: "Day \(day)", action: #selector(setPipelineCourseDayFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = value
+            item.state = pipeline.courseDay == value ? .on : .off
+            dayMenu.addItem(item)
+        }
+        dayMenuItem.submenu = dayMenu
+        pipelineMenu.addItem(dayMenuItem)
+
+        pipelineMenu.addItem(.separator())
+
+        let testItem = NSMenuItem(title: "Test Pipeline Connection", action: #selector(testPipelineFromMenu), keyEquivalent: "")
+        testItem.target = self
+        pipelineMenu.addItem(testItem)
+
+        let pipelineSettings = NSMenuItem(title: "Pipeline Settings…", action: #selector(settingsFromMenu), keyEquivalent: "")
+        pipelineSettings.target = self
+        pipelineMenu.addItem(pipelineSettings)
+
+        pipelineItem.submenu = pipelineMenu
+        menu.addItem(pipelineItem)
+
+        menu.addItem(.separator())
         add("Open Frame…", #selector(openFromMenu))
         let settings = NSMenuItem(title: "Settings…", action: #selector(settingsFromMenu), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
         add("Quit Frame", #selector(quitFromMenu))
+    }
+
+    private func pipelineMenuStatusLine() -> String {
+        var base = pipeline.statusSummary
+        switch pipeline.healthStatus {
+        case .reachable(let ms):
+            base += " · Connected (\(ms) ms)"
+        case .unreachable:
+            base += " · Offline"
+        case .checking:
+            base += " · Testing…"
+        case .idle:
+            break
+        }
+        return base
     }
 
     @objc private func captureFromMenu() { beginCapture(.screenshot) }
@@ -516,6 +605,30 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
     @objc private func quitFromMenu() { requestQuit() }
     @objc private func setAudioFromMenu(_ sender: NSMenuItem) {
         if let value = sender.representedObject as? String, let mode = AudioMode(rawValue: value) { audioMode = mode }
+    }
+    @objc private func togglePipelineEnabledFromMenu() {
+        pipeline.enabled.toggle()
+    }
+    @objc private func toggleAutoPipeFromMenu() {
+        if !pipeline.enabled {
+            pipeline.enabled = true
+            pipeline.autoSendRecordings = true
+        } else {
+            pipeline.autoSendRecordings.toggle()
+        }
+    }
+    @objc private func setPipelineSeriesFromMenu(_ sender: NSMenuItem) {
+        if let value = sender.representedObject as? String {
+            pipeline.series = value
+        }
+    }
+    @objc private func setPipelineCourseDayFromMenu(_ sender: NSMenuItem) {
+        if let value = sender.representedObject as? String {
+            pipeline.courseDay = value
+        }
+    }
+    @objc private func testPipelineFromMenu() {
+        Task { _ = await pipeline.testConnection() }
     }
     @objc private func showAbout() {
         NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Frame", .applicationVersion: "0.6.1",

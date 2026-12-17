@@ -4,6 +4,7 @@ private let frameMint = Color(red: 0.43, green: 0.91, blue: 0.77)
 
 struct DashboardView: View {
     @ObservedObject var app: AppCoordinator
+    @ObservedObject var pipeline: MediaPipelineClient
     var body: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 18) {
@@ -66,6 +67,12 @@ struct DashboardView: View {
                         Button("Relaunch Frame", action: app.relaunch)
                     }.controlSize(.small).padding(.leading, 29).disabled(app.busy || app.isSavingCapture)
                 }
+                Divider().overlay(Color.white.opacity(0.05))
+                statusRow(symbol: "paperplane",
+                          title: pipeline.enabled ? (pipeline.autoSendRecordings ? "Auto-piping finished recordings" : "Media pipeline ready") : "Media pipeline paused",
+                          detail: pipeline.enabled ? "\(pipeline.statusSummary) · \(pipeline.endpointURLString)" : "Enable in Settings to pipe recordings or captures to an HTTP endpoint.",
+                          ready: pipeline.enabled,
+                          actionTitle: "Configure", action: app.showSettings)
                 if !app.screenshotShortcutReady || !app.recordingShortcutReady {
                     Divider().overlay(Color.white.opacity(0.05))
                     statusRow(symbol: "keyboard", title: "Make room for your shortcuts",
