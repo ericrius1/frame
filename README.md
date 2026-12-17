@@ -60,6 +60,10 @@ Everything stays on your Mac. Nothing is uploaded unless you configure a media p
 
 Screenshots keep native Retina resolution. Recordings are H.264 MP4 at up to 60 fps, scaled to fit 4096 × 2304. Selections cover one display at a time. Protected/DRM content may appear blank, as with any macOS capture. Built with AppKit, SwiftUI and ScreenCaptureKit; no third-party dependencies.
 
+## Windows
+
+A Windows version lives in [`windows/`](windows/README.md). It has the same flow (Ctrl+Shift+4 and Ctrl+Shift+R), capture cards on the left or right, trimming and the media pipeline. Build and install it from source with npm, as described there.
+
 ## Build from source
 
 Requires Xcode 16 or later on macOS 15+.

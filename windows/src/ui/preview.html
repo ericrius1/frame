@@ -1,0 +1,185 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:">
+  <title>Frame Preview</title>
+  <link rel="stylesheet" href="base.css">
+  <style>
+    body.app {
+      display: flex; flex-direction: column;
+      background: linear-gradient(135deg, rgb(18, 22, 26), rgb(11, 13, 16));
+    }
+    /* Top bar: the system caption buttons sit in the titlebar overlay on the right. */
+    .top {
+      height: 46px; flex: none; display: flex; align-items: center; gap: 10px;
+      padding: 0 calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 150px)) + 8px) 0 16px;
+      -webkit-app-region: drag;
+    }
+    .top button, .top input { -webkit-app-region: no-drag; }
+    .kind { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.06); font-size: 10px; font-weight: 600; letter-spacing: 1.2px; }
+    .kind .glyph { color: var(--mint); font-size: 11px; }
+    .dims { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+    .pill-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.07); color: var(--text-2); font-size: 11px; font-weight: 500; cursor: pointer; }
+    .pill-btn:hover:not(:disabled) { color: var(--text); background: rgba(255,255,255,0.11); }
+    .spacer { flex: 1; min-width: 8px; }
+    .tools { display: flex; gap: 7px; }
+    .tool { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 7px; border: 0; background: rgba(255,255,255,0.07); font-size: 11px; font-weight: 500; cursor: pointer; color: #fff; white-space: nowrap; }
+    .tool:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+    .tool:disabled { opacity: 0.5; cursor: default; }
+    .tool.mint { color: var(--mint); }
+    .tool.warn { color: var(--orange); }
+    .tool.icon-only { width: 28px; padding: 0; justify-content: center; color: var(--text-2); }
+    .glyph { display: inline-grid; place-items: center; }
+
+    .stage { flex: 1; min-height: 0; margin: 0 16px 12px; position: relative; border-radius: 12px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.08); overflow: hidden; }
+    .stage video { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); object-fit: contain; border-radius: 11px; cursor: pointer; }
+    .big-play { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.58); color: #fff; display: grid; place-items: center; cursor: pointer; font-size: 20px; transition: opacity .15s, transform .15s; }
+    .big-play svg { fill: #fff; margin-left: 3px; }
+    .big-play.hide { opacity: 0; transform: scale(0.92); pointer-events: none; }
+    .progress { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 16px 22px; border-radius: 12px; background: rgba(30,34,40,0.82); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.14); display: grid; gap: 10px; justify-items: center; }
+    .progress .bar { width: 180px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .progress .bar div { height: 100%; width: 0; background: var(--mint); transition: width .15s; }
+    .progress span { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+
+    .dock { flex: none; padding: 13px 16px; background: rgba(255,255,255,0.035); border-top: 1px solid rgba(255,255,255,0.08); display: grid; gap: 10px; }
+    .alert { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 8px; background: rgba(255,159,10,0.12); color: var(--orange); font-size: 11px; }
+    .alert span.msg { flex: 1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .alert button { border: 0; cursor: pointer; }
+    .alert .retry { background: rgba(255,159,10,0.35); color: #fff; font-size: 10.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+    .alert .dismiss { background: none; color: var(--text-2); font-size: 11px; }
+
+    .row { display: flex; align-items: center; gap: 12px; }
+    .round { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.09); color: #fff; display: grid; place-items: center; cursor: pointer; font-size: 13px; flex: none; }
+    .round svg { fill: currentColor; }
+    .round:hover { background: rgba(255,255,255,0.14); }
+    .time { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 44px; }
+    .time.right { text-align: right; }
+    .time.end { color: var(--text-3); }
+    .scrub { flex: 1; height: 22px; position: relative; cursor: pointer; }
+    .scrub .track { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.13); }
+    .scrub .fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--mint); }
+    .scrub .knob { position: absolute; top: 4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+    .square { width: 28px; height: 28px; border-radius: 7px; border: 0; background: rgba(255,255,255,0.07); color: #fff; display: grid; place-items: center; cursor: pointer; font-size: 12px; }
+    .square.muted { color: var(--text-2); }
+    .trim-btn { height: 30px; padding: 0 13px; border-radius: 8px; border: 0; background: var(--mint); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .trim-btn:hover { background: rgb(140, 240, 210); }
+
+    .trim-head { display: flex; align-items: center; gap: 10px; }
+    .trim-label { display: inline-flex; align-items: center; gap: 5px; color: var(--mint); font-size: 10px; font-weight: 700; letter-spacing: 1.3px; }
+    .range { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; display: inline-flex; gap: 6px; }
+    .range .arrow { color: var(--text-3); }
+    .span { font: 600 10px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--mint); padding: 2px 7px; border-radius: 999px; }
+    .micro { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 5px; border: 0; background: rgba(255,255,255,0.06); color: var(--text-2); font-size: 10px; font-weight: 500; cursor: pointer; }
+    .micro kbd { font: 600 9px var(--mono); color: var(--text-3); }
+    .micro:hover:not(:disabled) { color: var(--text); }
+
+    .film { position: relative; height: 54px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.5); cursor: pointer; touch-action: none; }
+    .film canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .film .shade { position: absolute; top: 0; bottom: 0; background: rgba(5,7,9,0.68); pointer-events: none; }
+    .film .window { position: absolute; top: 0; bottom: 0; border: 2px solid var(--mint); border-left-width: 0; border-right-width: 0; pointer-events: none; }
+    .film .handle { position: absolute; top: 0; bottom: 0; width: 14px; background: var(--mint); cursor: ew-resize; display: grid; place-items: center; }
+    .film .handle::after { content: ""; width: 2px; height: 18px; border-radius: 1px; background: rgba(10,23,20,0.55); }
+    .film .handle.start { border-radius: 8px 0 0 8px; }
+    .film .handle.end { border-radius: 0 8px 8px 0; }
+    .film .head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 4px rgba(0,0,0,0.6); pointer-events: none; }
+    .film.disabled { pointer-events: none; opacity: 0.6; }
+
+    .soft { height: 29px; padding: 0 10px; border-radius: 7px; border: 0; background: rgba(255,255,255,0.08); color: #fff; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; cursor: pointer; }
+    .soft svg { fill: currentColor; }
+    .soft.dim { background: rgba(255,255,255,0.06); color: var(--text-2); }
+    .soft:disabled { opacity: 0.5; cursor: default; }
+    .soft.apply.ready { background: rgba(255,255,255,0.12); font-weight: 600; }
+    .soft.apply:not(.ready) { color: var(--text-2); background: rgba(255,255,255,0.05); font-weight: 600; }
+    .primary { height: 29px; padding: 0 14px; border-radius: 7px; border: 0; background: var(--mint); color: var(--ink); display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .primary:disabled { opacity: 0.5; cursor: default; }
+    .hint { font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+
+    .note-row { display: flex; align-items: center; gap: 8px; padding-top: 2px; }
+    .note-row > .glyph { color: var(--text-2); font-size: 12px; }
+    .note { flex: 1; height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.09); background: rgba(255,255,255,0.055); color: #fff; font: 11.5px var(--font); outline: none; user-select: text; }
+    .note:focus { border-color: rgba(var(--mint-rgb), 0.5); }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: rgba(var(--mint-rgb), 0.12); color: var(--mint); font-size: 10.5px; font-weight: 500; white-space: nowrap; max-width: 220px; overflow: hidden; }
+    .send { height: 26px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; cursor: pointer; color: var(--mint); background: rgba(var(--mint-rgb), 0.13); border: 1px solid rgba(var(--mint-rgb), 0.32); white-space: nowrap; }
+    .send.warn { color: var(--orange); background: rgba(255,159,10,0.13); border-color: rgba(255,159,10,0.32); }
+    .send:disabled { opacity: 0.5; cursor: default; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="app">
+  <div class="top">
+    <span class="kind"><span class="glyph" id="kind-icon"></span><span id="kind-label">RECORDING</span></span>
+    <span class="dims" id="dims"></span>
+    <button class="pill-btn" id="revert" hidden title="Restore the original untrimmed recording"><span data-icon="undo-2"></span>Revert</button>
+    <span class="spacer"></span>
+    <div class="tools">
+      <button class="tool" id="copy" title="Copy video (Ctrl+C)"></button>
+      <button class="tool" id="share" title="Open the Windows share sheet"><span class="glyph" data-icon="share-2"></span>Share</button>
+      <button class="tool" id="save"></button>
+      <button class="tool" id="pipe"></button>
+      <button class="tool icon-only" id="external" title="Open in default player"><span class="glyph" data-icon="external-link"></span></button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <video id="video" preload="auto" playsinline></video>
+    <button class="big-play" id="big-play" aria-label="Play recording"><span data-icon="play"></span></button>
+    <div class="progress" id="progress" hidden><div class="bar"><div id="progress-fill"></div></div><span id="progress-text">Trimming video… 0%</span></div>
+  </div>
+
+  <div class="dock">
+    <div class="alert" id="trim-error" hidden><span class="glyph" data-icon="triangle-alert"></span><span class="msg" id="trim-error-text"></span><button class="dismiss" id="trim-error-close" aria-label="Dismiss"><span data-icon="x"></span></button></div>
+    <div class="alert" id="pipe-error" hidden><span class="glyph" data-icon="triangle-alert"></span><span class="msg" id="pipe-error-text"></span><button class="retry" id="pipe-retry">Retry</button></div>
+
+    <div class="row" id="playback">
+      <button class="round" id="play" title="Play or pause (Space)"></button>
+      <span class="time right" id="current">0:00.0</span>
+      <div class="scrub" id="scrub"><div class="track"></div><div class="fill" id="scrub-fill"></div><div class="knob" id="scrub-knob"></div></div>
+      <span class="time end" id="total">0:00.0</span>
+      <button class="square" id="mute" hidden></button>
+      <button class="trim-btn" id="trim" title="Pull up the trim bar (Ctrl+T)"><span data-icon="scissors"></span>Trim</button>
+    </div>
+
+    <div id="trimmer" hidden style="display:grid; gap:11px">
+      <div class="trim-head">
+        <span class="trim-label"><span data-icon="scissors"></span>TRIM</span>
+        <span class="range"><span id="in-time">0:00.0</span><span class="arrow">→</span><span id="out-time">0:00.0</span></span>
+        <span class="span" id="span">0:00.0</span>
+        <span class="spacer"></span>
+        <button class="micro" id="set-in">Set In <kbd>I</kbd></button>
+        <button class="micro" id="set-out">Set Out <kbd>O</kbd></button>
+        <button class="micro" id="reset" hidden>Reset</button>
+      </div>
+      <div class="film" id="film">
+        <canvas id="film-canvas"></canvas>
+        <div class="shade" id="shade-left"></div>
+        <div class="shade" id="shade-right"></div>
+        <div class="window" id="film-window"></div>
+        <div class="handle start" id="handle-start" title="Drag to set the start"></div>
+        <div class="handle end" id="handle-end" title="Drag to set the end"></div>
+        <div class="head" id="film-head"></div>
+      </div>
+      <div class="row" style="gap:10px">
+        <button class="soft" id="preview-play" title="Preview trimmed clip (Space)"></button>
+        <span class="hint">Drag handles or press I / O</span>
+        <span class="spacer"></span>
+        <button class="soft dim" id="cancel-trim" title="Exit trim mode (Esc)">Cancel</button>
+        <button class="soft apply" id="apply" title="Trim video and update the preview card for Copy or Drag">Apply Trim</button>
+        <button class="primary" id="trim-save"></button>
+      </div>
+    </div>
+
+    <div class="note-row">
+      <span class="glyph" data-icon="message-square-text"></span>
+      <input class="note" id="note" placeholder="Optional context note for pipeline (topic, takeaway…)" spellcheck="false">
+      <span class="chip" id="chip" hidden></span>
+      <button class="send" id="send"></button>
+    </div>
+  </div>
+
+  <video id="film-source" preload="auto" muted hidden></video>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

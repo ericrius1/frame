@@ -1,0 +1,24 @@
+{
+  "name": "frame-windows",
+  "productName": "Frame",
+  "version": "0.7.0",
+  "description": "Frame for Windows: area screenshots and screen recordings with a stack of capture cards.",
+  "private": true,
+  "main": "src/main/main.js",
+  "author": "Eric Levin",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "icons": "python scripts/make-icons.py && node scripts/gen-icons.mjs",
+    "native": "node scripts/build-native.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "package": "node scripts/package.mjs",
+    "install-app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1",
+    "pin": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pin-taskbar.ps1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.1",
+    "lucide-static": "^1.94.0"
+  }
+}

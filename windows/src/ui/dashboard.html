@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:">
+  <title>Frame</title>
+  <link rel="stylesheet" href="base.css">
+  <style>
+    body { display: flex; flex-direction: column; }
+    main { flex: 1; overflow-y: auto; padding: 46px 30px 14px; display: flex; flex-direction: column; gap: 18px; }
+    .head { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 52px; height: 52px; border-radius: 14px; background: rgba(var(--mint-rgb), 0.12); color: var(--mint); display: grid; place-items: center; font-size: 28px; }
+    .head h1 { margin: 0; font: 600 27px/1.1 var(--font-display); letter-spacing: -0.2px; }
+    .head p { margin: 4px 0 0; color: var(--text-2); font-size: 12px; }
+    .pill { margin-left: auto; display: flex; align-items: center; gap: 6px; font: 600 9px var(--mono); letter-spacing: 1px; color: var(--text-2); }
+    .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
+    .pill.recording .dot { background: var(--red); }
+
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .capture {
+      text-align: left; padding: 19px; border-radius: 14px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 17px; transition: background 0.12s, border-color 0.12s;
+    }
+    .capture:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.13); }
+    .capture:disabled { opacity: 0.5; cursor: default; }
+    .capture .top { display: flex; align-items: center; justify-content: space-between; }
+    .capture .glyph { font-size: 26px; stroke-width: 1.5; }
+    .capture .glyph svg { stroke-width: 1.6; }
+    .chip { font: 500 11px var(--mono); color: var(--text-2); padding: 5px 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.045); }
+    .capture h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .capture p { margin: 5px 0 0; font-size: 11px; color: var(--text-2); }
+
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .mode {
+      height: 65px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.07); color: rgba(255, 255, 255, 0.55); cursor: pointer;
+      font-size: 11px; font-weight: 500;
+    }
+    .mode .glyph { font-size: 18px; }
+    .mode:hover:not(:disabled) { color: var(--text); }
+    .mode[aria-pressed="true"] { color: var(--mint); background: rgba(var(--mint-rgb), 0.1); border-color: rgba(var(--mint-rgb), 0.55); }
+    .mode:disabled { opacity: 0.5; cursor: default; }
+    #audio-detail { margin: 12px 0 0; font-size: 11px; color: var(--text-2); }
+
+    .status { padding: 15px; border-radius: 12px; background: rgba(255, 255, 255, 0.025); display: flex; flex-direction: column; gap: 12px; }
+    .row { display: flex; align-items: center; gap: 12px; }
+    .row .glyph { font-size: 15px; width: 17px; color: var(--orange); }
+    .row.ready .glyph { color: var(--mint); }
+    .row .text { flex: 1; min-width: 0; }
+    .row .title { font-size: 11.5px; font-weight: 500; }
+    .row .detail { font-size: 10.5px; color: var(--text-2); margin-top: 3px; overflow-wrap: anywhere; }
+    .divider { height: 1px; background: rgba(255, 255, 255, 0.05); }
+    #notice { color: var(--orange); font-size: 11px; white-space: pre-wrap; }
+
+    footer {
+      display: flex; align-items: center; gap: 9px; padding: 14px 30px; font-size: 10.5px; color: var(--text-3);
+      background: var(--bg-b); border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    footer .glyph { font-size: 12px; }
+    footer .spacer { flex: 1; }
+    footer .settings { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; color: var(--text-2); cursor: pointer; font-size: 11px; }
+    footer .settings:hover { color: var(--text); }
+  </style>
+</head>
+<body class="app">
+  <div class="titlebar"></div>
+  <main>
+    <div class="head">
+      <div class="logo" data-icon="scan"></div>
+      <div>
+        <h1>Frame</h1>
+        <p>A little room for what matters.</p>
+      </div>
+      <div class="pill" id="pill"><span class="dot"></span><span id="pill-text">IN YOUR TRAY</span></div>
+    </div>
+
+    <div class="cards">
+      <button class="capture" id="shot">
+        <div class="top"><span class="glyph" data-icon="crop" style="color: var(--mint)"></span><span class="chip" id="shot-key">Ctrl ⇧ 4</span></div>
+        <div><h2>Take a screenshot</h2><p>Drag. Capture. Share.</p></div>
+      </button>
+      <button class="capture" id="rec">
+        <div class="top"><span class="glyph" id="rec-icon" style="color: var(--coral)"></span><span class="chip" id="rec-key">Ctrl ⇧ R</span></div>
+        <div><h2 id="rec-title">Record your screen</h2><p id="rec-detail">A moment, in motion.</p></div>
+      </button>
+    </div>
+
+    <section>
+      <div class="section-head"><span class="eyebrow">Recording audio</span><span class="faint" style="font-size: 11px">Choose what comes along</span></div>
+      <div class="modes" id="modes"></div>
+      <p id="audio-detail"></p>
+    </section>
+
+    <section class="status" id="status"></section>
+  </main>
+  <footer>
+    <span class="glyph" id="side-icon"></span>
+    <span id="side-text">Captures appear in the bottom-left corner.</span>
+    <span class="spacer"></span>
+    <button class="settings" id="settings"><span data-icon="settings"></span>Settings…</button>
+    <button class="btn small" id="quit" title="Quit Frame (Ctrl+Q)">Quit Frame</button>
+  </footer>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

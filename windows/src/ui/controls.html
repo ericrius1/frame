@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'">
+  <title>Frame recording</title>
+  <link rel="stylesheet" href="base.css">
+  <style>
+    html, body { background: transparent; overflow: hidden; }
+    .bar {
+      position: fixed; inset: 4px; border-radius: 17px; padding: 0 20px;
+      display: flex; align-items: center; gap: 16px;
+      background: rgba(28, 31, 36, 0.96); border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      -webkit-app-region: drag;
+    }
+    .bar button { -webkit-app-region: no-drag; }
+    .cancel { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text-2); font-size: 11.5px; font-weight: 500; cursor: pointer; padding: 6px 4px; }
+    .cancel:hover { color: var(--text); }
+    .cancel small { font: 9px var(--mono); color: var(--text-3); }
+    .audio { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: none; border: 0; color: var(--text); font-size: 12px; cursor: pointer; padding: 6px 10px; border-radius: 7px; }
+    .audio:hover { background: rgba(255, 255, 255, 0.07); }
+    .audio .chev { color: var(--text-3); font-size: 11px; }
+    .record { height: 34px; padding: 0 14px; }
+    .record .glyph svg { fill: currentColor; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.45; } }
+    .time { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; flex: 1; }
+    .stop { height: 34px; min-width: 76px; }
+    .stop .glyph svg { fill: currentColor; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="bar" id="setup">
+    <button class="cancel" id="cancel" title="Cancel recording setup (Esc)"><span data-icon="x"></span>Cancel <small>esc</small></button>
+    <button class="audio" id="audio" title="Recording audio"><span id="audio-icon"></span><span id="audio-label">None</span><span class="chev" data-icon="chevron-down"></span></button>
+    <button class="btn danger record" id="record" title="Start recording (Enter)"><span class="glyph" data-icon="circle-dot"></span><span id="record-label">Record</span></button>
+  </div>
+  <div class="bar" id="live" hidden>
+    <span class="dot"></span>
+    <span class="time" id="time">00:00</span>
+    <button class="btn danger stop" id="stop" title="Stop recording (Ctrl+Shift+R)"><span class="glyph" data-icon="square"></span>Stop</button>
+  </div>
+  <script src="icons.js"></script>
+  <script src="common.js"></script>
+  <script src="controls.js"></script>
+</body>
+</html>

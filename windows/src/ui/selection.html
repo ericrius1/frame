@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'">
+  <title>Frame selection</title>
+  <link rel="stylesheet" href="base.css">
+  <style>
+    html, body { background: transparent; overflow: hidden; cursor: crosshair; }
+    body.moving, body.moving * { cursor: grabbing !important; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    .instructions {
+      position: fixed; top: 40px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 20px; min-width: 390px; height: 48px; padding: 0 10px 0 18px;
+      border-radius: 14px; background: rgba(18, 18, 18, 0.93); border: 0.8px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); cursor: default;
+    }
+    .instructions .title { font-size: 14px; font-weight: 600; white-space: nowrap; }
+    .instructions .hint { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.58); white-space: nowrap; flex: 1; }
+    .instructions .hint kbd { font: inherit; letter-spacing: 0.6px; }
+    .cancel {
+      height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.09); color: #fff; font-size: 12px; font-weight: 500; cursor: default;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .cancel:hover { background: rgba(255, 255, 255, 0.15); }
+    .cancel small { font: 10px var(--mono); color: rgba(255, 255, 255, 0.55); }
+    body.hide-ui .instructions { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div class="instructions" id="instructions">
+    <span class="title" id="title">Drag to capture</span>
+    <span class="hint"><kbd>SPACE</kbd>&nbsp; to move</span>
+    <button class="cancel" id="cancel" title="Cancel selection (Esc)">Cancel <small>esc</small></button>
+  </div>
+  <script src="selection.js"></script>
+</body>
+</html>
