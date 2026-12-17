@@ -5,6 +5,7 @@ private let frameMint = Color(red: 0.43, green: 0.91, blue: 0.77)
 struct DashboardView: View {
     @ObservedObject var app: AppCoordinator
     @ObservedObject var pipeline: MediaPipelineClient
+    @ObservedObject var settings: CaptureSettings = .shared
     var body: some View {
         ScrollView {
         VStack(alignment: .leading, spacing: 18) {
@@ -95,7 +96,7 @@ struct DashboardView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack(spacing: 9) {
                 Image(systemName: "rectangle.bottomthird.inset.filled").font(.system(size: 11))
-                Text("Captures appear in the bottom-left corner.")
+                Text("Captures appear in the \(settings.previewSide.cornerDescription) corner.")
                 Spacer()
                 Button(action: app.showSettings) {
                     Label("Settings…", systemImage: "gearshape")

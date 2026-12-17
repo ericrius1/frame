@@ -631,7 +631,7 @@ final class AppCoordinator: NSObject, ObservableObject, NSMenuDelegate {
         Task { _ = await pipeline.testConnection() }
     }
     @objc private func showAbout() {
-        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Frame", .applicationVersion: "0.6.1",
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationName: "Frame", .applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.7.0",
             .credits: NSAttributedString(string: "A little room for what matters.\nArea screenshots and recordings, made for your Mac.")])
     }
 }

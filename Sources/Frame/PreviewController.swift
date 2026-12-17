@@ -58,6 +58,7 @@ final class PreviewController {
     private let presentsWindows: Bool
     private let saver = CaptureSaver()
     private var settingsObserver: AnyCancellable?
+    private var previewSideObserver: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var savingItems = Set<UUID>()
     private var trimmingItems = Set<UUID>()
@@ -75,6 +76,10 @@ final class PreviewController {
             guard let self else { return }
             self.entries.forEach { self.updateSaveButton($0, directory: directory) }
         }
+        // @Published emits before the stored value changes, so lay out on the next run-loop turn.
+        previewSideObserver = settings.$previewSide.dropFirst().removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.layoutShelves(resetScroll: false) }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -296,7 +301,8 @@ final class PreviewController {
             let shelf = shelves[id] ?? makeShelf(displayID: id)
             let screen = screens.first(where: { Self.displayID($0) == id }) ?? fallback
             let visible = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-            let frame = PreviewStackLayout.panelFrame(visibleFrame: visible, count: cards.count)
+            let frame = PreviewStackLayout.panelFrame(visibleFrame: visible, count: cards.count,
+                                                     side: settings.previewSide)
             let oldOrigin = shelf.scrollView.contentView.bounds.origin
             shelf.document.subviews.forEach { $0.removeFromSuperview() }
             let frames = PreviewStackLayout.cardFrames(count: cards.count)

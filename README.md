@@ -45,7 +45,7 @@ Then grant permissions once:
 | **Space** (while dragging) | Move the whole selection without resizing it |
 | **Esc** | Cancel a selection or recording setup |
 
-Captures stack up from the bottom-left corner, newest nearest the corner, and stay until you dismiss them. Each card has **Copy**, **Save** and **Share**; drag the thumbnail into any app, or click it to open. With a card selected, **⌘C / ⌘S / ⌘W** copy, save and dismiss.
+Captures stack up from the bottom-left corner (or bottom-right, chosen in **Settings…**), newest nearest the corner, and stay until you dismiss them. Each card has **Copy**, **Save** and **Share**; drag the thumbnail into any app, or click it to open. With a card selected, **⌘C / ⌘S / ⌘W** copy, save and dismiss.
 
 - **Save** writes straight to `~/Pictures/Frame` (no dialog). Change the folder in **Settings…** (⌘, or the gear button).
 - **Recording audio:** None, Microphone, System audio, or Both. Use headphones with Both to keep speaker sound out of the mic.
@@ -65,7 +65,7 @@ Screenshots keep native Retina resolution. Recordings are H.264 MP4 at up to 60 
 Requires Xcode 16 or later on macOS 15+.
 
 ```sh
-swift test                      # 66 unit tests
+swift test                      # 72 unit tests
 ./scripts/package-dmg.sh        # universal Frame.app → dist/Frame-<version>.dmg
 ```
 

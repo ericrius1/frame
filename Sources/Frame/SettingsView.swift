@@ -13,6 +13,10 @@ struct SettingsView: View {
 
                 Divider().overlay(Color.white.opacity(0.08))
 
+                capturePreviewsSection
+
+                Divider().overlay(Color.white.opacity(0.08))
+
                 mediaPipelineSection
             }.padding(24)
         }
@@ -64,6 +68,38 @@ struct SettingsView: View {
             }.controlSize(.regular)
 
             Text("Save writes screenshots and recordings directly to this folder. Changes are saved automatically.")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var capturePreviewsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "rectangle.stack")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(mint)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Capture previews").font(.system(size: 19, weight: .semibold))
+                    Text("Choose the corner where capture cards stack up.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }
+
+            HStack(spacing: 12) {
+                Text("Thumbnail side").font(.system(size: 12, weight: .medium))
+                Picker("Thumbnail side", selection: $settings.previewSide) {
+                    ForEach(PreviewSide.allCases) { side in
+                        Text(side.title).tag(side)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 160)
+                Spacer(minLength: 0)
+            }
+
+            Text("New captures stack in the \(settings.previewSide.cornerDescription) corner of each display.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

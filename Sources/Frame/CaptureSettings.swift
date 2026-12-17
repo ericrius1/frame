@@ -1,6 +1,15 @@
 import Foundation
 import Combine
 
+/// Which bottom corner of each display the capture thumbnail stack sits in.
+enum PreviewSide: String, CaseIterable, Identifiable, Sendable {
+    case left, right
+
+    var id: String { rawValue }
+    var title: String { self == .left ? "Left" : "Right" }
+    var cornerDescription: String { self == .left ? "bottom-left" : "bottom-right" }
+}
+
 @MainActor
 final class CaptureSettings: ObservableObject {
     static let shared = CaptureSettings()
@@ -8,8 +17,12 @@ final class CaptureSettings: ObservableObject {
         .appendingPathComponent("Pictures/Frame", isDirectory: true)
 
     @Published private(set) var saveDirectory: URL
+    @Published var previewSide: PreviewSide {
+        didSet { defaults.set(previewSide.rawValue, forKey: Self.previewSideKey) }
+    }
     private let defaults: UserDefaults
     private static let saveDirectoryKey = "saveDirectoryPath"
+    private static let previewSideKey = "previewSide"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -18,6 +31,7 @@ final class CaptureSettings: ObservableObject {
         } else {
             saveDirectory = Self.defaultSaveDirectory
         }
+        previewSide = defaults.string(forKey: Self.previewSideKey).flatMap(PreviewSide.init(rawValue:)) ?? .left
     }
 
     func setSaveDirectory(_ url: URL) {
